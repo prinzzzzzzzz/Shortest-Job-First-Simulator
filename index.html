@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SJN Simulator — Ready Queue → Gantt</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+
+    <header>
+      <div>
+        <h1>Shortest Job Next (SJN) — Visual Simulator</h1>
+        <p>Add process then run it.</p>
+      </div>
+      <div style="display:flex; gap:10px; align-items:center;">
+        <button class="btn reset" id="resetBtn">Reset</button>
+        <div style="text-align:right; display: none;">
+          <div style="font-size:12px; color:var(--muted)">Unit width</div>
+          <div style="font-weight:700; font-size:13px; color:#dff9ff">= <span id="unitWidthText">56</span> px / unit</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- LEFT: Input, table, ready queue -->
+    <div class="panel">
+      <div class="input-card">
+        <div class="title">
+          <h2>Add Process</h2>
+          <div style="font-size:12px;color:var(--muted)">Enter PID, Arrival, Burst</div>
+        </div>
+
+        <div class="input-row">
+          <input id="inpPID" placeholder="Process" style="width: 30px;" height="30px"/>
+          <input id="inpAT" type="number" placeholder="Arrival (AT)" style="width: 30px;" height="30px" />
+          <input id="inpBT" type="number" placeholder="Burst (BT)" style="width: 30px;" height="30px"/>
+        </div>
+
+        <div class="controls">
+          <button class="btn add" id="btnAdd">➕ Add</button>
+          <button class="btn run" id="btnRun">▶ Run SJN</button>
+        </div>
+      </div>
+
+      <div style="margin-top:14px;" class="proc-table">
+        <table id="procTable">
+          <thead>
+            <tr>
+              <th>PID</th><th>AT</th><th>BT</th><th>CT</th><th>TAT</th><th>WT</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div style="margin-top:14px;" class="rq-title">
+        <div style="display:flex;gap:10px;align-items:center;">
+          <strong style="color:#dff9ff">Ready Queue</strong>
+        </div>
+        <div id="clock" style="color:var(--muted); font-size:13px;">Time: 0</div>
+      </div>
+
+      <div class="rq-box" id="rqBox"></div>
+    </div>
+
+    <!-- RIGHT: Gantt + metrics -->
+    <div class="gantt-card">
+      <div class="gantt-header">
+        <h3>Gantt Timeline</h3>
+        <div class="time-indicator">Process blocks pop from RQ → execute</div>
+      </div>
+
+      <div class="gantt-viewport" id="ganttViewport">
+        <div class="gantt-track" id="ganttTrack" style="min-width:320px; position:relative;">
+          <!-- gantt blocks (absolute) will be added here -->
+        </div>
+        <div class="time-ruler" id="timeRuler"></div>
+      </div>
+
+      <div class="metrics">
+        <div class="metric">
+          <div class="small">Avg Turnaround Time</div>
+          <div class="big" id="metricATAT">-</div>
+        </div>
+        <div class="metric">
+          <div class="small">Avg Waiting Time</div>
+          <div class="big" id="metricAWT">-</div>
+        </div>
+        <div class="metric">
+          <div class="small">CPU Utilization</div>
+          <div class="big" id="metricCPU">-</div>
+        </div>
+        <div class="metric">
+          <div class="small">Throughput</div>
+          <div class="big" id="metricTP">-</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+<script>
+/* -------------------------
+   Config & state
+   ------------------------- */
+const unitWidth = Number(getComputedStyle(document.documentElement).getPropertyValue('--unit-width').replace('px','')) || 56;
+document.getElementById('unitWidthText').innerText = unitWidth;
+
+let processes = []; // { pid, at, bt, color, done:false, rqEl:null, rowEl:null, start, completion, tat, wt }
+const palette = ["#00d4ff","#6ef08a","#ffb86b","#ff6b6b","#b388ff","#00bfa5","#ffd54f","#ff8a65"];
+
+const procTableBody = document.querySelector('#procTable tbody');
+const rqBox = document.getElementById('rqBox');
+const ganttTrack = document.getElementById('ganttTrack');
+const timeRuler = document.getElementById('timeRuler');
+const clockEl = document.getElementById('clock');
+
+let running = false;
+
+/* -------------------------
+   Helpers
+   ------------------------- */
+function el(tag,cls='',html=''){ const d=document.createElement(tag); if(cls) d.className=cls; if(html!==undefined)d.innerHTML=html; return d; }
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+function resetUI(){
+  processes = [];
+  procTableBody.innerHTML = '';
+  rqBox.innerHTML = '';
+  ganttTrack.innerHTML = '';
+  timeRuler.innerHTML = '';
+  document.getElementById('metricATAT').innerText = '-';
+  document.getElementById('metricAWT').innerText = '-';
+  document.getElementById('metricCPU').innerText = '-';
+  document.getElementById('metricTP').innerText = '-';
+  clockEl.innerText = 'Time: 0';
+  running = false;
+}
+
+/* -------------------------
+   Add process (UI)
+   ------------------------- */
+document.getElementById('btnAdd').addEventListener('click', () => {
+  if (running) return alert('Cannot add while running. Reset to add new processes.');
+  const pid = document.getElementById('inpPID').value.trim() || '';
+  const at = parseInt(document.getElementById('inpAT').value);
+  const bt = parseInt(document.getElementById('inpBT').value);
+  if (!pid || Number.isNaN(at) || Number.isNaN(bt) || at < 0 || bt <= 0) {
+    return alert('Enter valid PID, non-negative Arrival, positive Burst.');
+  }
+  const color = palette[ processes.length % palette.length ];
+  const proc = { pid, at, bt, color, done:false, rqEl:null, rowEl:null };
+  processes.push(proc);
+
+  const row = el('tr');
+  row.innerHTML = `<td>${pid}</td><td>${at}</td><td>${bt}</td><td>-</td><td>-</td><td>-</td>`;
+  proc.rowEl = row;
+  procTableBody.appendChild(row);
+
+  // reset inputs
+  document.getElementById('inpPID').value = '';
+  document.getElementById('inpAT').value = '';
+  document.getElementById('inpBT').value = '';
+});
+
+/* -------------------------
+   Run SJN simulation
+   ------------------------- */
+document.getElementById('btnRun').addEventListener('click', runSJN);
+document.getElementById('resetBtn').addEventListener('click', () => {
+  if (running && !confirm('Simulation is running — stop and reset?')) return;
+  resetUI();
+});
+
+async function runSJN(){
+  if (running) return;
+  if (processes.length === 0) return alert('Add some processes first.');
+  running = true;
+
+  // sort table & processes by arrival display order
+  processes.sort((a,b)=> a.at - b.at );
+  // make a quick copy to avoid modifying UI order
+  processes.forEach((p,i)=> {
+    // ensure row order matches sorted processes
+    procTableBody.appendChild(p.rowEl);
+  });
+
+  // Prepare Gantt track width and time ruler based on total estimated span
+  const startTime = Math.min(...processes.map(p=>p.at));
+  let estimatedEnd = startTime;
+  // naive upper bound: start at earliest arrival then process all in some order
+  estimatedEnd += processes.reduce((s,p)=> s + p.bt, 0);
+  // set gantt track min-width to fit
+  const minW = Math.max(320, (estimatedEnd + 3) * unitWidth);
+  ganttTrack.style.minWidth = minW + 'px';
+  timeRuler.innerHTML = '';
+  for (let t = startTime; t <= estimatedEnd; t++){
+    const tick = el('div','time-tick', `${t}`);
+    tick.style.minWidth = unitWidth + 'px';
+    timeRuler.appendChild(tick);
+  }
+
+  let time = startTime;
+  let completed = 0;
+  const n = processes.length;
+  let busyTime = 0;
+
+  // We'll show arrivals in RQ only when their arrival time occurs.
+  while (completed < n){
+    // show clock
+    clockEl.innerText = `Time: ${time}`;
+
+    // show arrivals that occur now (create cards in RQ)
+    for (const p of processes){
+      if (!p.rqEl && p.at <= time){
+        const card = el('div','rq-card', p.pid);
+        card.style.background = p.color;
+        rqBox.appendChild(card);
+        // use small timeout to allow CSS transition
+        requestAnimationFrame(()=> card.classList.add('visible'));
+        p.rqEl = card;
+      }
+    }
+
+    // find available processes in ready queue
+    const available = processes.filter(p => !p.done && p.at <= time);
+    if (available.length === 0){
+      // CPU idle: just advance time by 1 unit (with small pause for animation clarity)
+      await sleep(450);
+      time++;
+      continue;
+    }
+
+    // pick shortest job next
+    available.sort((a,b)=> a.bt - b.bt || a.at - b.at);
+    const cur = available[0];
+
+    // simulate pop / fly from rq to gantt
+    await flyFromRQToGantt(cur, time);
+
+    // create gantt block (absolute inside ganttTrack)
+    const block = el('div','gantt-block');
+    const blockLeft = time * unitWidth;
+    const blockWidth = cur.bt * unitWidth;
+    block.style.left = blockLeft + 'px';
+    block.style.width = blockWidth + 'px';
+    block.style.background = cur.color;
+    // inner label & exec bar
+    const label = el('div','gantt-label', `${cur.pid}`);
+    const execBar = el('div','exec-bar');
+    block.appendChild(execBar);
+    block.appendChild(label);
+    ganttTrack.appendChild(block);
+    // allow enter animation
+    requestAnimationFrame(()=> block.classList.add('visible'));
+
+    // animate execution bar width (time-proportional)
+    const speed = 460; // ms per time unit (feel free to tweak)
+    execBar.style.transition = `width ${cur.bt * speed}ms linear`;
+    await sleep(60); // allow DOM
+    execBar.style.width = '100%';
+
+    // wait for execution to finish
+    await sleep(cur.bt * speed);
+
+    // finish: compute times
+    cur.start = time;
+    cur.completion = time + cur.bt;
+    cur.tat = cur.completion - cur.at;
+    cur.wt = cur.tat - cur.bt;
+    cur.done = true;
+
+    // update row in table
+    const cells = cur.rowEl.cells;
+    cells[3].innerText = String(cur.completion);
+    cells[4].innerText = String(cur.tat);
+    cells[5].innerText = String(cur.wt);
+
+    // mark rq card as done (but keep visible)
+    if (cur.rqEl) {
+      cur.rqEl.classList.add('done');
+    }
+
+    // update loop stats
+    busyTime += cur.bt;
+    completed++;
+    time = cur.completion;
+  }
+
+  // Final metrics
+  const endTime = Math.max(...processes.map(p=>p.completion));
+  const totalTAT = processes.reduce((s,p)=> s + p.tat, 0);
+  const totalWT  = processes.reduce((s,p)=> s + p.wt, 0);
+
+  const atat = (totalTAT / n);
+  const awt  = (totalWT / n);
+  const cpuUtil = (busyTime / (endTime - startTime)) * 100;
+  const throughput = n / (endTime - startTime);
+
+  document.getElementById('metricATAT').innerText = atat.toFixed(2);
+  document.getElementById('metricAWT').innerText = awt.toFixed(2);
+  document.getElementById('metricCPU').innerText = cpuUtil.toFixed(2) + ' %';
+  document.getElementById('metricTP').innerText = throughput.toFixed(3) + ' proc/unit';
+
+  running = false;
+}
+
+/* -------------------------
+   Fly animation (pop from RQ → Gantt spot)
+   ------------------------- */
+async function flyFromRQToGantt(proc, startTime){
+  // If RQ element not created (arrival in future), create it quickly (shouldn't happen)
+  if (!proc.rqEl){
+    const card = el('div','rq-card', proc.pid);
+    card.style.background = proc.color;
+    rqBox.appendChild(card);
+    requestAnimationFrame(()=> card.classList.add('visible'));
+    proc.rqEl = card;
+    await sleep(120);
+  }
+
+  const rqRect = proc.rqEl.getBoundingClientRect();
+  const ganttRect = ganttTrack.getBoundingClientRect();
+
+  // create flying clone
+  const clone = proc.rqEl.cloneNode(true);
+  clone.className = 'flying';
+  clone.style.background = proc.color;
+  clone.style.left = (rqRect.left + window.scrollX) + 'px';
+  clone.style.top = (rqRect.top + window.scrollY) + 'px';
+  clone.style.opacity = '1';
+  clone.style.transform = 'scale(1.02)';
+  document.body.appendChild(clone);
+
+  // compute target center (left in gantt = startTime * unitWidth)
+  const targetLeft = ganttRect.left + window.scrollX + (startTime * unitWidth) + 8; // small padding
+  const targetTop = ganttRect.top + window.scrollY + 12; // top padding inside track
+
+  // compute delta
+  const deltaX = targetLeft - (rqRect.left + window.scrollX);
+  const deltaY = targetTop - (rqRect.top + window.scrollY);
+
+  // apply transform to move clone
+  clone.style.transition = 'transform .72s cubic-bezier(.2,.9,.2,1), left .0s, top .0s';
+  clone.style.transform = `translate(${deltaX}px, ${deltaY}px) scale(1.02)`;
+  // slight scale pop
+  await sleep(720);
+
+  // remove clone
+  clone.remove();
+
+  // small bounce/pop effect: briefly animate rq card scale
+  if (proc.rqEl){
+    proc.rqEl.animate([
+      { transform: 'scale(1)' },
+      { transform: 'scale(1.06)' },
+      { transform: 'scale(1)' }
+    ], { duration: 240, easing:'cubic-bezier(.2,.9,.2,1)' });
+  }
+
+  // tiny pause for clarity
+  await sleep(120);
+}
+
+/* -------------------------
+   initialize
+   ------------------------- */
+resetUI();
+
+</script>
+</body>
+</html>

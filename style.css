@@ -1,0 +1,314 @@
+
+    :root{
+      --bg:#071225;
+      --card:#0e2433;
+      --accent:#00d4ff;
+      --accent-2:#6ef08a;
+      --danger:#ff6b6b;
+      --glass: rgba(255,255,255,0.04);
+      --muted: rgba(255,255,255,0.12);
+      --unit-width: 56px; /* px per time unit (used in js too) */
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      min-height:100vh;
+      background: linear-gradient(180deg,var(--bg) 0%, #041826 100%);
+      color:#e9f6ff;
+      font-family: Inter,Segoe UI, system-ui, Roboto, Arial;
+      -webkit-font-smoothing:antialiased;
+      padding:28px;
+    }
+
+    .app {
+      max-width:1200px;
+      margin:0 auto;
+      display:grid;
+      grid-template-columns: 410px 1fr;
+      gap:20px;
+    }
+
+    header{
+      grid-column:1 / -1;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:16px;
+      margin-bottom:8px;
+    }
+    header h1{
+      margin:0;
+      font-size:20px;
+      font-weight:700;
+      color:#eafcff;
+      letter-spacing:0.2px;
+    }
+    header p{
+      margin:0;
+      color:var(--muted);
+      font-size:13px;
+    }
+
+    /* Left column: input + table + ready queue */
+    .panel {
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border: 1px solid rgba(255,255,255,0.04);
+      padding:18px;
+      border-radius:12px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.35);
+    }
+
+    .input-card {
+      background: linear-gradient(90deg, rgba(0,0,0,0.16), rgba(255,255,255,0.02));
+      border:1px solid rgba(0,0,0,0.3);
+      padding:14px;
+      border-radius:10px;
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+    }
+    .input-card .title {
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:8px;
+    }
+    .input-card h2 {
+      margin:0;
+      font-size:15px;
+      color:#dff9ff;
+    }
+    .input-row {
+      display:flex;
+      gap:10px;
+    }
+    .input-row input {
+      flex:1;
+      background:transparent;
+      border:1px solid rgba(255,255,255,0.06);
+      padding:10px 12px;
+      border-radius:8px;
+      color:#e9f6ff;
+      outline:none;
+      transition:box-shadow .18s, border-color .18s, transform .12s;
+    }
+    .input-row input::placeholder { color: rgba(255,255,255,0.28); }
+    .input-row input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 6px 20px rgba(0,212,255,0.08);
+      transform: translateY(-1px);
+    }
+
+    .controls {
+      display:flex;
+      gap:10px;
+      margin-top:4px;
+    }
+    .btn {
+      flex:1;
+      padding:10px 12px;
+      border-radius:10px;
+      font-weight:700;
+      letter-spacing:0.4px;
+      border:none;
+      cursor:pointer;
+      box-shadow: 0 6px 20px rgba(2,6,23,0.4);
+      transition:transform .14s ease, box-shadow .14s;
+    }
+    .btn:active{ transform: translateY(1px); }
+    .btn.add{
+      background: linear-gradient(180deg, #00c6ff, #00a6ff);
+      color:#012; text-shadow:0 1px rgba(255,255,255,0.06);
+      box-shadow: 0 8px 28px rgba(0,166,255,0.18);
+    }
+    .btn.run{
+      background: linear-gradient(180deg, #ff7a7a, #ff5252);
+      color:#fff;
+      box-shadow: 0 8px 28px rgba(255,82,82,0.14);
+    }
+    .btn.reset{
+      color: rgba(255,255,255,0.7);
+      border: 1px dashed rgba(255,255,255,0.04);
+      background: linear-gradient(180deg, #ff7a7a, #ff5252);
+    }
+
+    /* Table */
+    .proc-table {
+      width:100%;
+      margin-top:14px;
+      border-radius:10px;
+      overflow:hidden;
+      border:1px solid rgba(255,255,255,0.03);
+    }
+    table{
+      width:100%;
+      border-collapse:collapse;
+      color:#dff9ff;
+    }
+    thead th {
+      background: rgba(0,0,0,0.18);
+      font-weight:700;
+      font-size:13px;
+      padding:10px;
+      text-align:center;
+      border-bottom:1px solid rgba(255,255,255,0.03);
+    }
+    tbody td {
+      padding:10px;
+      text-align:center;
+      font-size:13px;
+      border-bottom:1px dashed rgba(255,255,255,0.02);
+      color: #cfeff9;
+    }
+
+
+    /* Ready Queue */
+    .rq-title {
+      margin-top:14px;
+      margin-bottom:8px;
+      display:flex; justify-content:space-between; align-items:center;
+      gap:8px;
+    }
+    .rq-box {
+      background: linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border:1px solid rgba(255,255,255,0.03);
+      padding:12px;
+      border-radius:10px;
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      min-height:56px;
+      align-items:center;
+    }
+
+    .rq-card {
+      min-width:64px;
+      padding:8px 10px;
+      border-radius:8px;
+      font-weight:800;
+      font-size:13px;
+      color:#021017;
+      display:flex; align-items:center; justify-content:center;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.28);
+      transform: translateY(8px) scale(.95);
+      opacity:0;
+      transition: transform .36s cubic-bezier(.2,.9,.2,1), opacity .28s;
+    }
+    .rq-card.visible { transform: translateY(0) scale(1); opacity:1; }
+    .rq-card.done {
+      filter: grayscale(.6);
+      opacity:.5;
+      color:#111;
+      box-shadow:none;
+    }
+
+    /* Right column: gantt + metrics */
+    .gantt-card {
+      padding:14px;
+      border-radius:12px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border:1px solid rgba(255,255,255,0.03);
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+    }
+
+    .gantt-header { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+    .gantt-header h3 { margin:0; font-size:15px; }
+    .time-indicator { font-size:13px; color:var(--muted); }
+
+    .gantt-viewport {
+      overflow-x:auto;
+      padding:10px;
+      border-radius:10px;
+      background: linear-gradient(90deg, rgba(0,0,0,0.04), rgba(255,255,255,0.008));
+      border:1px solid rgba(255,255,255,0.02);
+    }
+
+    .gantt-track {
+      position:relative;
+      height:90px;
+      min-width: 200px;
+      display:block;
+      padding:12px 8px;
+    }
+
+    .gantt-block {
+      position:absolute;
+      top:12px;
+      height:48px;
+      border-radius:8px;
+      color:#041017;
+      font-weight:800;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      white-space:nowrap;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.35);
+      transform: scale(.7);
+      opacity:0;
+      transition: transform .28s cubic-bezier(.2,.9,.2,1), opacity .2s;
+      overflow:hidden;
+    }
+
+    .gantt-block.visible { transform: scale(1); opacity:1; }
+
+    .gantt-inner {
+      position:absolute;
+      left:0; top:0; bottom:0;
+      width:100%;
+      background: linear-gradient(90deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+    }
+
+    .gantt-label {
+      position:relative; z-index:4; font-size:13px; padding:6px;
+    }
+
+    .exec-bar{
+      position:absolute; left:0; top:0; bottom:0; width:0%;
+      background: linear-gradient(90deg, rgba(0,0,0,0.06), rgba(255,255,255,0.03));
+      z-index:2;
+      transition: width linear;
+    }
+
+    .time-ruler {
+      margin-top:8px; display:flex; gap:0; align-items:center; height:18px;
+    }
+    .time-tick{
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      min-width:56px; color:var(--muted); font-size:12px;
+    }
+
+    /* Metrics row */
+    .metrics {
+      display:flex; gap:12px; align-items:stretch; justify-content:space-between; margin-top:6px;
+    }
+    .metric {
+      background: rgba(255,255,255,0.02);
+      padding:12px;
+      border-radius:10px;
+      min-width:160px;
+      text-align:center;
+      border:1px solid rgba(255,255,255,0.02);
+    }
+    .metric .big { font-weight:800; font-size:20px; color:#e9fbff; }
+    .metric .small { color:var(--muted); font-size:12px; margin-top:6px; }
+
+    /* Floating clone for flight animation */
+    .flying {
+      position:absolute;
+      transition: transform .7s cubic-bezier(.2,.9,.2,1), opacity .22s;
+      z-index:9999;
+      border-radius:8px;
+      padding:8px 10px;
+      font-weight:800;
+      display:flex; align-items:center; justify-content:center;
+    }
+
+    /* tiny responsiveness */
+    @media (max-width: 980px){
+      .app{ grid-template-columns: 1fr; }
+      .gantt-track{ min-width:100%; }
+    }
+
+    
